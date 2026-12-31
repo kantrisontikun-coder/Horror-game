@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050506" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2307080a'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23cc1f24' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23e6b235'/%3E%3C/svg%3E"
+    />
+    <title>SECTOR-09 // Containment Extraction</title>
+  </head>
+  <body>
+    <canvas id="renderCanvas" touch-action="none"></canvas>
+
+    <!-- Portrait Orientation Prompt (mobile only) -->
+    <div id="rotate-overlay" class="overlay hidden" role="alert">
+      <div class="rotate-card">
+        <div class="rotate-icon">⟳</div>
+        <h2>ROTATE DEVICE</h2>
+        <p>SECTOR-09 is built for horizontal Landscape combat controls.</p>
+        <button id="btn-dismiss-rotate" class="ui-btn subtle">PLAY ANYWAY</button>
+      </div>
+    </div>
+
+    <!-- Title / Boot Screen -->
+    <div id="title-overlay" class="overlay">
+      <div class="title-panel">
+        <div class="stamp">CONTAINMENT BREACH // CLASS-OMEGA</div>
+        <h1>SECTOR-09</h1>
+        <p class="subtitle">SAFE ROOM EXTRACTION DEMO</p>
+        <div class="briefing-bullets">
+          <div><span>OBJECTIVE</span> Recover 2 Power Fuses &amp; trigger the Safe Room Extraction Switch.</div>
+          <div><span>THREAT</span> Feral Apex Entity loose in corridors. Gunfire draws it immediately.</div>
+          <div><span>TRAUMA</span> Hold HEAL (2.5s) in real time to treat Bleeding, Leg, or Arm wounds.</div>
+          <div><span>CAMERA</span> Toggle FPS / TPS Over-the-Shoulder anytime (CAM / V).</div>
+        </div>
+        <button id="btn-start-game" class="ui-btn danger pulse-btn">ENTER SAFE ROOM</button>
+        <div class="controls-hint">
+          MOBILE: Left Drag Move · Right Drag Aim · Thumb Buttons<br />
+          DESKTOP: WASD Move · Mouse Aim · LMB Fire · RMB ADS · R Reload · C Crouch · V Cam · E Interact · H Heal · Q/G Gadget
+        </div>
+      </div>
+    </div>
+
+    <!-- Diegetic Clipboard Note Modal -->
+    <div id="clipboard-overlay" class="overlay hidden">
+      <div class="clipboard-paper">
+        <div class="clip-metal"></div>
+        <div class="clip-header">
+          <span>FACILITY LOG #09-B</span>
+          <span class="red-stamp">SEALED</span>
+        </div>
+        <h2>EMERGENCY LOCKDOWN PROTOCOL</h2>
+        <p>
+          Subject-G broke containment at 03:14. Security shutters are locked. The extraction lift
+          inside this Safe Room is dead — emergency backup requires <strong>TWO (2) POWER FUSES</strong>
+          located in opposite wings:
+        </p>
+        <ul>
+          <li><strong>WING A (WEST — YELLOW CABLE):</strong> Generator Bay &amp; Armory (Pump Shotgun stored nearby).</li>
+          <li><strong>WING B (EAST — CYAN CABLE):</strong> Substation &amp; Medical Bay (Trauma bandages).</li>
+        </ul>
+        <p class="warning-note">
+          WARNING: The heavy Safe Room door will hold it back — <em>for now</em>. Do NOT linger if it
+          sheds its restraint. If you start bleeding, stop the flow immediately: <strong>it hunts blood trails</strong>.
+        </p>
+        <div class="clip-actions">
+          <button id="btn-close-clipboard" class="ui-btn danger">PUT DOWN CLIPBOARD</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Screen-edge Gore & Trauma Feedback -->
+      <div id="vignette-blood"></div>
+      <div id="vignette-damage"></div>
+      <div id="vignette-trueform"></div>
+
+      <!-- Projected Objective Markers Container -->
+      <div id="objective-markers"></div>
+
+      <!-- Dynamic Crosshair -->
+      <div id="crosshair">
+        <span class="ch-line ch-top"></span>
+        <span class="ch-line ch-bottom"></span>
+        <span class="ch-line ch-left"></span>
+        <span class="ch-line ch-right"></span>
+        <span class="ch-dot"></span>
+      </div>
+
+      <!-- Hit Marker -->
+      <div id="hit-marker"></div>
+
+      <!-- Top Bar: Mission, Blood Volume, Trauma Badges, Camera Toggle -->
+      <div id="hud-top">
+        <div class="hud-top-left">
+          <div class="vital-box">
+            <div class="vital-label">
+              <span>BLOOD VOL</span>
+              <span id="hud-blood-pct">100%</span>
+            </div>
+            <div class="vital-bar-track">
+              <div id="hud-blood-bar" class="vital-bar-fill"></div>
+            </div>
+          </div>
+          <div id="trauma-badges">
+            <span id="badge-bleed" class="trauma-badge hidden">BLEEDING</span>
+            <span id="badge-leg" class="trauma-badge hidden">LEG INJURY</span>
+            <span id="badge-arm" class="trauma-badge hidden">ARM INJURY</span>
+          </div>
+          <div id="hud-objective" class="objective-pill">FUSES: 0 / 2</div>
+        </div>
+
+        <div class="hud-top-right">
+          <div id="hud-weapon-status" class="weapon-pill">
+            <div class="weapon-name" id="hud-weapon-name">9MM HEAVY PISTOL</div>
+            <div class="weapon-ammo">
+              <span id="hud-ammo-mag">7</span><span class="ammo-sep">/</span><span id="hud-ammo-res">21</span>
+            </div>
+            <div class="gadget-line">
+              <span id="hud-gadget-label">TRAP x1</span>
+              <span class="sep">|</span>
+              <span id="hud-bandage-label">MED x2</span>
+            </div>
+          </div>
+          <button id="btn-cam-toggle" class="mini-btn" type="button">CAM: FPS</button>
+        </div>
+      </div>
+
+      <!-- True Form Warning Banner -->
+      <div id="alert-banner" class="hidden"></div>
+
+      <!-- Contextual Interact Prompt -->
+      <div id="interact-prompt" class="hidden">
+        <span id="interact-text">[E] INTERACT</span>
+      </div>
+
+      <!-- Hold-to-Heal Real-Time Progress Ring -->
+      <div id="heal-progress" class="hidden">
+        <div class="heal-label" id="heal-label">APPLYING TOURNIQUET...</div>
+        <div class="heal-bar-track">
+          <div id="heal-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Diegetic Beast Taunt Subtitle -->
+      <div id="subtitle-box" class="hidden">
+        <span id="subtitle-speaker">THE BEAST</span>
+        <span id="subtitle-text"></span>
+      </div>
+
+      <!-- Mobile Touch Controls Layer -->
+      <div id="touch-layer">
+        <!-- Left Touch Zone (Floating Virtual Joystick) -->
+        <div id="touch-left-zone">
+          <div id="joystick-base" class="hidden">
+            <div id="joystick-knob"></div>
+          </div>
+        </div>
+
+        <!-- Right Touch Zone (Smooth Aim/Look Drag) -->
+        <div id="touch-right-zone"></div>
+
+        <!-- Left Bottom Crouch + Sprint Indicator -->
+        <button id="btn-crouch" class="touch-btn crouch-btn" type="button">CROUCH</button>
+
+        <!-- Contextual Mobile Interact Button -->
+        <button id="btn-interact" class="touch-btn interact-btn hidden" type="button">USE</button>
+
+        <!-- Ergonomic Right-Hand Action Cluster -->
+        <div id="action-cluster">
+          <button id="btn-fire" class="touch-btn fire-btn" type="button">FIRE</button>
+          <button id="btn-ads" class="touch-btn ads-btn" type="button">ADS</button>
+          <button id="btn-reload" class="touch-btn reload-btn" type="button">RLD</button>
+          <button id="btn-weapon" class="touch-btn weapon-btn" type="button">GUN</button>
+          <button id="btn-gadget" class="touch-btn gadget-btn" type="button">TRAP</button>
+          <button id="btn-gadget-swap" class="touch-btn gadget-swap-btn" type="button">⇄</button>
+          <button id="btn-heal" class="touch-btn heal-btn" type="button">HEAL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Death Screen -->
+    <div id="death-overlay" class="overlay hidden">
+      <div class="end-panel death-panel">
+        <div class="stamp">SIGNAL LOST // VITAL SIGNS FLATLINE</div>
+        <h1 class="death-title">YOU WERE MAULED</h1>
+        <p id="death-reason">Exsanguination in Sector-09.</p>
+        <div class="end-stats" id="death-stats"></div>
+        <button id="btn-restart-death" class="ui-btn danger">RESTART SECTOR</button>
+      </div>
+    </div>
+
+    <!-- Extraction Victory Screen -->
+    <div id="victory-overlay" class="overlay hidden">
+      <div class="end-panel victory-panel">
+        <div class="stamp">LIFT SEALED // SURFACE REACHED</div>
+        <h1 class="victory-title">EXTRACTED</h1>
+        <p id="victory-summary">You restored power and escaped Sector-09 alive.</p>
+        <div class="end-stats" id="victory-stats"></div>
+        <button id="btn-restart-victory" class="ui-btn safe">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
